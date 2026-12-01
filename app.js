@@ -436,7 +436,7 @@ const SOURCES = [
   ["Ultimate Guide: learning path 01, 03, 06 + cheatsheet", "https://github.com/FlorianBruniaux/claude-code-ultimate-guide/tree/main/guide", "v3.46.0, 2026-11-23", "Named practitioner, versioned, cites official docs"],
   ["Ultimate Guide: 02, 04, 05, hooks reference, MCP page", "https://cc.bruniaux.com/guide/ultimate-guide/", "2026-12-01 (fetched)", "Used for commands and exit-code semantics"],
   ["claude-code-android (community)", "https://github.com/ferrumclaudepilgrim/claude-code-android", "2026-12-01 (fetched)", "Single community source for Termux; dated device checks inside"],
-  ["Local folder: guide whitepaper PDFs (privacy 06 used in full; security and team used; architecture, reference, learning, cheatsheet only skimmed)", "https://cc.bruniaux.com/guide/", "Guide v3.44.1, Dec 2026 (local files)", "Named author, versioned; older than the live v3.46.0"],
+  ["Local folder: guide whitepaper PDFs (privacy 06 used in full; security, team, architecture, reference, learning mined for commands and checklists; the PDF cheatsheet is older than the web one)", "https://cc.bruniaux.com/guide/", "Guide v3.44.1, Dec 2026 (local files)", "Named author, versioned; older than the live v3.46.0"],
   ["Local folder: earlier Gatehouse app (chapters on loops, patterns, landscape, evaluation, boundaries, context)", "https://github.com/<owner>/<repo>", "your workspace", "Ported into section 3b"],
   ["npm: claude-code-ultimate-guide-mcp", "https://www.npmjs.com/package/claude-code-ultimate-guide-mcp", "2026-12-01 (npm view)", "Registry says latest = 1.3.8"],
 ];
@@ -452,7 +452,8 @@ function renderSources() {
     el("h3", {}, "Not verified"),
     el("ul", {},
       el("li", {}, "Hooks were tested on Linux with Python 3 only (34/34 fixtures). Windows, macOS and Termux paths are untested by me."),
-      el("li", {}, "Local PDFs: privacy, security and team were mined for commands; architecture, reference and learning whitepapers (about 8,000 lines) and the EPUB were not. The live guide v3.46.0 was used for commands."),
+      el("li", {}, "Local PDFs: all whitepapers were mined for commands, tables and checklists, but narrative, case studies, appendices and the series introduction were summarized or skipped; nothing here is a full copy. The live guide v3.46.0 was used for commands."),
+      el("li", {}, "The PDF cheatsheet lists /branch, /fork, /output, /perf, /quality, /quit and /test, which the current guide cheatsheet does not; I did not add them because they may be renamed or removed. The EPUB is the series introduction (about 166k characters); I did not mine it."),
       el("li", {}, "The privacy chapter’s Chrome native-messaging paths are macOS-only as documented; I did not add Linux/Windows equivalents."),
       el("li", {}, "I did not install Claude Code or probe runtime hook loading in this session."),
       el("li", {}, "Modules 07 to 11 condense the cheatsheet and guide summaries; open the linked guide pages for depth.")));
@@ -578,9 +579,56 @@ function renderTeam() {
     para("Also in the whitepaper: agent teams (lead plus teammates, a dedicated reviewer, loop guardrails), AGENTS.md as compound learning, cost levers, shared-vs-personal config separation and an audit trail. See the linked guide pages."));
 }
 
+/* ---------- second pass: security 03, team 05, architecture 04, reference 07, learning 09 ---------- */
+function renderMore() {
+  const w = isWin(), ios = OS === "ios";
+  const S = $("#security-body"), T = $("#team-body"), C = $("#concepts-body");
+  const d = (box, title, ...kids) => { const e = el("details", { class: "mod" }, el("summary", {}, title)); e.append(...kids); box.append(e); };
+  d(S, "MCP and skill vetting: the 5-minute audit",
+    cb("Before adding any MCP server", "gh repo view <owner>/<mcp-repo>        # maintainer, activity, releases\ngit log --oneline -10                     # in a clone: any suspicious permission or endpoint changes?\nsha256sum <downloaded-binary>             # " + (OS === "mac" ? "macOS: shasum -a 256 <file>" : w ? "PowerShell: Get-FileHash <file> -Algorithm SHA256" : "compare with the release checksum")),
+    el("ul", {}, el("li", {}, "No <code>--dangerous-*</code> flags in the config; read-only database credentials; expose the fewest env vars in <code>env: {}</code>."), el("li", {}, "Pin exact versions (<code>@1.2.3</code>), never <code>@latest</code>. Popularity is context, not evidence."), el("li", {}, "Record the reviewed version, exposed tools, credential scope and open risks.")),
+    para("<b>Skills are a supply chain too.</b> A Feb 2026 scan of 3,984 public skills found issues in 36.82%, 534 critical, 76 malicious payloads, 10.9% with hardcoded secrets on one registry (dated corpus, not today’s rate). Read <code>SKILL.md</code> and its <code>allowed-tools</code> (watch Bash), treat bundled <code>scripts/</code> as the riskiest part, pin GitHub installs to a commit hash."),
+    cb("Scan and validate (tools named by the guide; check their current install docs)", "# Snyk Agent Scan (formerly mcp-scan): see its README for install\nskills-ref validate ./skill-dir"));
+  d(S, "The verification paradox: automate what humans stop catching",
+    para("The more reliable the AI, the less carefully people review it, so rare errors slip through (a reported case: the 48th generated SQL migration dropped a column another service used and was approved in 30 seconds). Put detection in machines: a <b>git</b> pre-commit hook (not a Claude hook), and CI gating."),
+    cb(".git/hooks/pre-commit (chmod +x; on Windows it runs in Git Bash)", "#!/bin/bash\nset -e\nnpm run typecheck\nnpm run lint\nnpm run test\nnpm audit --audit-level=moderate\necho \"all checks passed\""),
+    cb("Secret scanning on commit (Gatehouse also blocks .env writes)", "gitleaks detect --source . --report-format json"));
+  d(S, "Which security level do you need? Checklists",
+    el("ul", {}, el("li", {}, "<b>Minimal</b> (personal, no sensitive data): basic deny rules, no .env in context."), el("li", {}, "<b>Standard</b> (secrets/PII, solo): full deny rules incl. SSH/PEM, network isolation, secured CLAUDE.md."), el("li", {}, "<b>Hardened</b> (team): Standard + validation hooks + regular log review."), el("li", {}, "<b>Enterprise</b> (finance/health): Hardened + RBAC, full audit trail, compliance review.")),
+    el("h4", {}, "Basic"), el("ul", {}, el("li", {}, "☐ output-secrets and dangerous-actions hooks installed"), el("li", {}, "☐ .env* in permissions.deny"), el("li", {}, "☐ secrets outside the project (vault)")),
+    el("h4", {}, "Standard (team)"), el("ul", {}, el("li", {}, "☐ prompt-injection and unicode scanners active"), el("li", {}, "☐ MCPs vetted and pinned; database credentials read-only"), el("li", {}, "☐ repo-integrity scan for unknown repos")),
+    el("h4", {}, "Hardened"), el("ul", {}, el("li", {}, "☐ MCP config integrity hash; CLAUDE.md scanner at SessionStart"), el("li", {}, "☐ retention terms and ZDR scope reviewed"), el("li", {}, "☐ pre-commit Gitleaks; session logging (audit trail)"), el("li", {}, "☐ filesystem MCP disabled or patched; MCP config backups"), el("li", {}, "☐ incident plan written; team training; quarterly review")));
+  d(T, "GitHub Actions: PR review, security review, issue triage",
+    cb("Add the secret (never in a workflow file)", "gh secret set ANTHROPIC_API_KEY --repo <owner>/<repo>"),
+    cb(".github/workflows/claude-pr-auto-review.yml (from the guide; pin action versions you have reviewed)", "name: Claude PR Auto-Review\non:\n  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n    branches: [main]\npermissions:\n  contents: read\n  pull-requests: write\n  issues: write\njobs:\n  claude-review:\n    if: github.event.pull_request.draft == false\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          fetch-depth: 0\n          ref: ${{ github.event.pull_request.head.sha }}\n      - uses: anthropics/claude-code-action@v1\n        with:\n          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}\n          claude_args: --model claude-sonnet-5-5\n          prompt: |\n            Review this PR for correctness, security, performance, best practices.\n            Mark findings Critical / Important / Suggestion."),
+    cb(".github/workflows/claude-security-review.yml", "name: Security Review\non: [pull_request]\npermissions:\n  contents: read\n  pull-requests: write\njobs:\n  security:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n        with: { fetch-depth: 2 }\n      - uses: anthropics/claude-code-security-review@main\n        with:\n          claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}\n          comment-pr: true"),
+    note("", "Pinning <code>@main</code> or a moving tag runs whatever that repository publishes next. Pin a commit SHA after reviewing it. Issue triage follows the same shape with <code>on: issues</code>."));
+  d(T, "Loop guardrails, cost levers and budgets",
+    para("For unattended runs add prompt text, since there is no native settings key: <i>“Maximum 8 attempts on any single failing task. Before retrying, say what specifically failed and what one change would fix it. If still blocked after 8, stop and report.”</i> Kill or reassign if three consecutive iterations produce the same output or the task budget is exceeded."),
+    cb("Cost levers", "/model haiku       # simple tasks\n/model sonnet      # development\n/model opusplan    # Opus plans, Sonnet implements\n/context  /compact  /clear\nclaude -p \"...\" --max-budget-usd 5.00"),
+    (() => { const t = el("table", {}, el("thead", {}, el("tr", {}, ...["Profile","Suggested $/day"].map(x => el("th", {}, x)))), el("tbody", {}, ...[["Junior","5–10"],["Senior","10–20"],["Tech lead","15–30"],["Team of 10","100–200"]].map(r => el("tr", {}, ...r.map(x => el("td", {}, x)))))); return t; })(),
+    para("The guide calls these illustrative, not measured; TDD-in-loops users can spend 3–5× more. A shell budget alert only reports after the fact; hard caps need an API gateway with per-key budgets (returns 429 at the cap) and model allowlists."));
+  d(C, "Architecture: the master loop, tools and permission layers",
+    para("Philosophy: less scaffolding, more model. A loop of model call → tool call → result, with four independent, cumulative permission layers:"),
+    el("ol", {}, el("li", {}, "Interactive prompts (enough for personal use)"), el("li", {}, "Allow/deny rules in settings.json (teams)"), el("li", {}, "Hooks: PreToolUse / PostToolUse (teams)"), el("li", {}, "Sandbox: filesystem and network isolation (CI and unattended runs)")),
+    para("Dangerous patterns (<code>rm -rf</code>, <code>sudo</code>, <code>curl | sh</code>, <code>chmod 777</code>, <code>git push --force</code>, <code>DROP TABLE</code>) are handled by training plus rules, but the outcome depends on your active controls. Inspect with <code>/permissions</code>."),
+    cb("Which mechanism?", "Need an external resource (API/DB/browser)?  -> MCP server\nParallel or isolated work?                -> Agent tool / agent teams\nValidate or log actions?                  -> Hooks\nRepeated workflow?                        -> Skill (disable-model-invocation: true)\nOtherwise                                 -> native tools (Bash, Read, Edit)"),
+    para("Not public (guide): compaction threshold, system prompt contents, exact token counting, cross-session caching. Tool token cost depends on arguments and results, so measure a real task instead of assuming a number."));
+  d(C, "Effective prompts and Git conventions (reference guide)",
+    el("ol", {}, el("li", {}, "Claude proposes, you decide: review every change."), el("li", {}, "Context is king: prepare /compact at 50%, run it at 70%."), el("li", {}, "Specify with WHAT / WHERE / HOW / VERIFY."), el("li", {}, "CLAUDE.md is your memory."), el("li", {}, "Feature branches always, never main.")),
+    cb("XML form for multi-file tasks", "<instruction>Main task</instruction>\n<context>Background, project state</context>\n<constraints>\n- Limitation 1\n</constraints>\n<output>Expected response format</output>"),
+    cb("Put this in CLAUDE.md", "## Git Workflow\n- Commit format: type(scope): description   (feat, fix, docs, refactor, test, chore)\n- Branches: feature/<name>, fix/<bug>; never commit to main/master\n- Before committing run: pnpm lint && pnpm test"),
+    para("Migrating from Copilot or Cursor: keep inline completion where it is strong, move multi-file and agentic tasks to Claude Code, and run the hybrid for 3–4 weeks (learn, set the workflow, then advanced use)."));
+  d(C, "Learning with AI: UVAL, the 15-minute rule, 70/30",
+    para("Comprehension debt is shipping code you cannot explain. <b>UVAL</b>: <b>U</b>nderstand first, <b>V</b>erify (explain it back), <b>A</b>pply (transform, don’t copy), <b>L</b>earn (capture the insight)."),
+    cb("15-minute rule before you ask", "1. State the problem in ONE sentence (2 min)\n2. List 3 possible approaches (5 min)\n3. Name what you do NOT know (3 min)\n4. THEN ask Claude, with that context (5 min)\nFatigue check: >30 min in, or the same prompt 3+ times with inconsistent results -> /clear, take a break, or do it by hand."),
+    cb("Reminder hook (Stop event) from the guide: copy examples/hooks/bash/learning-capture.sh first", `{ "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "\\"$CLAUDE_PROJECT_DIR/.claude/hooks/bash/learning-capture.sh\\"" } ] } ] } }`),
+    para("70/30 weekly split: about 70% of time learning new concepts with minimal AI, 30% applying known skills with heavy AI. The guide states this is a heuristic that the cited studies do not validate; adjust using independent recall and explanation checks.") );
+}
+
 /* ---------- boot ---------- */
 function renderAll() {
-  renderIdentity(); renderInstall(); renderPlatform(); renderPrivacy(); renderSecurity(); renderTeam(); renderConcepts(); renderHarnessCmds(); renderModules(); renderIntakeCmds(); renderMobile(); renderMcp();
+  renderIdentity(); renderInstall(); renderPlatform(); renderPrivacy(); renderSecurity(); renderTeam(); renderConcepts(); renderMore(); renderHarnessCmds(); renderModules(); renderIntakeCmds(); renderMobile(); renderMcp();
   $("#os-note").textContent = "Showing commands for: " + OSES.find(o => o[0] === OS)[1] + (OS === detectOS() ? " (auto-detected)" : "");
 }
 function boot() {
