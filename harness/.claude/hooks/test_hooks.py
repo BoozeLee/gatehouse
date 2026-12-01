@@ -19,6 +19,7 @@ def run(script, tool, inp, raw=None):
 
 
 def W(p): return run("protect-paths.py", "Write", {"file_path": p})
+def R(p): return run("protect-paths.py", "Read", {"file_path": p})
 def B(c): return run("guard-shell.py", "Bash", {"command": c})
 
 
@@ -36,6 +37,7 @@ CASES = [
     (B("git config user.name x"), "pass"), (B("echo x > .env"), "deny"),
     (B("bash install.sh"), "ask"), (B("./setup.sh"), "ask"), (B("scp k.pem host:"), "deny"),
     (B("npm test"), "pass"),
+    (R(".env"), "deny"), (R("CLAUDE.md"), "pass"), (R("src/app.py"), "pass"), (R("keys/a.pem"), "deny"),
 ]
 bad = 0
 for i, ((got, rc), want) in enumerate(CASES):

@@ -133,75 +133,94 @@ function renderInstall() {
       cb("On the computer: start a phone-controllable session", "claude remote-control\n# or inside a running session:\n/remote-control\n# QR code for the app store / app:\n/mobile"),
       para("Full steps, options and limits are in the <a href=\"#mobile\">Mobile</a> section."));
   }
-  const fr = $("#firstrun"); fr.replaceChildren(
+  const fr = $("#firstrun");
+  if (OS === "ios") { fr.replaceChildren(note("", "Nothing to run on the phone itself. Sign in to the Claude app with the same claude.ai account as your computer, open the <b>Code</b> tab, and follow Mobile below.")); return; }
+  fr.replaceChildren(
     cb("Start in a throwaway project first", pick({ sh: "mkdir -p ~/cc-sandbox && cd ~/cc-sandbox\ngit init\nclaude", win: "mkdir $HOME\\cc-sandbox; cd $HOME\\cc-sandbox\ngit init\nclaude" })),
     cb("Inside the session", "/help\n/context\n/status\n/exit"),
     cb("Auth from the shell (CI, containers, remote boxes)", "claude auth login\nclaude auth status\nclaude auth logout"),
     para("Needs a Pro, Max, Ultra, Team, Enterprise or Console account; the free claude.ai plan does not include Claude Code. <b>command not found?</b> Open a new terminal, re-run the installer, and see Anthropic's “Fix your PATH”."),
-    cb("PATH check", pick({ sh: "echo $PATH | tr ':' '\\n' | grep -F .local/bin\nls -l ~/.local/bin/claude", win: "$env:Path -split ';' | Select-String claude\nGet-Command claude" })));
+    cb("PATH check", OS === "android" ? "echo $PATH | tr ':' '\\n' | grep -F usr/bin\ncommand -v claude    # Path A: $PREFIX/bin/claude" : pick({ sh: "echo $PATH | tr ':' '\\n' | grep -F .local/bin\nls -l ~/.local/bin/claude", win: "$env:Path -split ';' | Select-String claude\nGet-Command claude" })));
 }
 
 
 /* ---------- per-OS reference ---------- */
+function remoteSection(add, h) {
+  h("Remote Control: drive a session from phone, tablet or browser");
+  add(cb("On the computer/server that holds the code (needs Claude Code 2.1.51+, Pro/Max/Ultra/Team/Enterprise login, not an API key)", "claude remote-control            # add --verbose for logs, --sandbox to restrict\n# or inside a session:\n/remote-control      # alias /rc\n/config              # toggle “Remote Control: auto-enable”\n/mobile              # QR code for the Claude app (/ios, /android same)"),
+    para("Press <b>spacebar</b> for the QR code, open the session URL in any browser, or open the Claude app. Execution stays on the host over outbound HTTPS only. Limits: one active session at a time, the host terminal must stay open, about 10 minutes of disconnect before it expires."),
+    note("bad", "<b>The session URL is a live access key.</b> Treat it like a password; avoid shared or untrusted machines. On Team/Enterprise an owner must enable Remote Control first."),
+    note("", "<b>iPhone bug (guide, March 2026):</b> the QR code may open the app without showing the session. Workaround: open <code>claude.ai/code</code> in Safari, or paste the session URL there."),
+    cb("Keep a remote session alive on a server (survives laptop reboot)", "tmux new-session -s claude-server\nclaude remote-control\n# detach Ctrl+b d; reattach: tmux attach -t claude-server"),
+    para("No Claude CLI at all? <b>Cloud sessions</b> run on Anthropic infrastructure: Claude app → Code → pick repo and branch, or open <code>claude.ai/code/new</code>."));
+}
 function renderPlatform() {
-  $("#plat-os").textContent = OSES.find(o => o[0] === OS)[1];
+  const label = OSES.find(o => o[0] === OS)[1];
+  $("#plat-os").textContent = label;
   const b = $("#platform-body"); b.replaceChildren();
   const add = (...n) => b.append(...n), h = t => add(el("h3", {}, t));
-  const nix = OS === "linux" || OS === "mac" || OS === "android";
+  const w = isWin();
+  if (OS === "ios") {
+    add(note("", "<b>iPhone/iPad runs no Claude Code CLI</b>, so install, pin, uninstall and integrity commands do not apply here. Run them on the computer or server you connect to (pick Linux, macOS or Windows above). What does apply on iOS:"));
+    remoteSection(add, h); return;
+  }
+  if (OS === "android") {
+    h("Update, pin, uninstall (Termux)");
+    add(note("", "The desktop one-liners and <code>~/.local/bin</code> paths do <b>not</b> apply to Termux Path A. Its wrapper lives at <code>$PREFIX/bin/claude</code> and caches binaries in <code>~/.local/share/claude/versions/</code>. Path B (Ubuntu) uses the Linux commands <i>inside</i> Ubuntu."),
+      cb("Path A: update now / see what is cached", "claude --update-now\nls ~/.local/share/claude/versions/"),
+      cb("Pinned fallback (npm 2.1.112): remove", "npm uninstall -g @anthropic-ai/claude-code"),
+      cb("Path A remove (my reading of the repo layout; I did not run it)", "rm -f \"$PREFIX/bin/claude\"\nrm -rf ~/.local/share/claude"),
+      cb("Path B: remove the whole Ubuntu (Claude included)", "proot-distro remove ubuntu"));
+    h("Termux extras (community wrapper)");
+    add(cb("Architecture, battery, common tool bundle (~200 MB)", "uname -m            # aarch64 required\ntermux-wake-lock\npkg install git gh wget jq python openssh tree proot proot-distro make clang file xxd htop bat fzf -y"),
+      note("bad", "Path A writes a DNS preload using Google 8.8.8.8 / 8.8.4.4. If you use private or VPN DNS, read the repo’s security model first. Termux from the Play Store is a separate experimental branch: stay on F-Droid or GitHub releases and do not mix sources. Path C (Android’s Linux VM via AVF) is experimental and device-limited."));
+    h("Hooks, privacy and secrets on Termux");
+    add(para("The harness works in Termux Path A and inside Path B Ubuntu if <code>python3</code> is installed. Apply the <a href=\"#privacy\">privacy settings</a> in <code>~/.claude/settings.json</code> (Linux-style paths)."));
+    remoteSection(add, h); return;
+  }
   h("Pin a version or channel, control updates");
-  add(cb("Install stable channel or an exact version", isWin()
+  add(cb("Install stable channel or an exact version", w
     ? "& ([scriptblock]::Create((irm https://claude.ai/install.ps1))) stable\n& ([scriptblock]::Create((irm https://claude.ai/install.ps1))) 2.1.89\n# CMD: curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd stable && del install.cmd"
     : "curl -fsSL https://claude.ai/install.sh | bash -s stable\ncurl -fsSL https://claude.ai/install.sh | bash -s 2.1.89"),
-    cb("~/.claude/settings.json (" + (isWin() ? "%USERPROFILE%\\.claude\\settings.json" : "~/.claude/settings.json") + "): stay on stable without downgrading, or stop auto-update", `{\n  "autoUpdatesChannel": "stable",\n  "minimumVersion": "<your current claude --version>",\n  "env": { "DISABLE_AUTOUPDATER": "1" }\n}`),
+    cb((w ? "%USERPROFILE%\\.claude\\settings.json" : "~/.claude/settings.json") + ": stay on stable without downgrading, or stop auto-update", `{\n  "autoUpdatesChannel": "stable",\n  "minimumVersion": "<your current claude --version>",\n  "env": { "DISABLE_AUTOUPDATER": "1" }\n}`),
     cb("Update manually and check", "claude update\nclaude doctor"));
   if (OS === "linux") {
-    h("Linux troubleshooting");
-    add(cb("npm not found: install Node (Debian/Ubuntu)", "curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -\nsudo apt-get install -y nodejs"),
+    h("Linux troubleshooting (Debian/Ubuntu commands; adapt names on Arch/Fedora)");
+    add(cb("npm not found: install Node (Debian/Ubuntu) or use your distro package (Arch: sudo pacman -S nodejs npm)", "curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -\nsudo apt-get install -y nodejs"),
       cb("npm global permission errors: use a home-directory prefix, never sudo npm", "mkdir ~/.npm-global\nnpm config set prefix '~/.npm-global'\necho 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc\nsource ~/.bashrc"),
-      cb("Alpine: use the system ripgrep (env in settings.json) and install bash first", "apk add bash curl ripgrep\n# settings.json: { \"env\": { \"USE_BUILTIN_RIPGREP\": \"0\" } }"),
-      cb("Store an MCP token in the keyring instead of a plain .env (GNOME Keyring / KWallet)", "sudo apt install libsecret-tools\nsecret-tool store --label=\"GitHub Token\" service claude key github-token\nsecret-tool lookup service claude key github-token"),
+      cb("Alpine: use the system ripgrep and install bash first", "apk add bash curl ripgrep\n# settings.json: { \"env\": { \"USE_BUILTIN_RIPGREP\": \"0\" } }"),
+      cb("Keep an MCP token in the keyring instead of a plain .env (GNOME Keyring / KWallet)", "sudo apt install libsecret-tools      # Arch: sudo pacman -S libsecret\nsecret-tool store --label=\"GitHub Token\" service claude key github-token\nsecret-tool lookup service claude key github-token"),
       cb("MCP logs and diagnostics", "claude --debug='mcp'\ntail -f ~/.local/share/claude/logs/mcp*.log"),
       cb("Shell shortcuts (~/.bashrc or ~/.zshrc)", "alias cc='claude'\nalias ccp='claude --permission-mode plan'\nalias cce='claude --permission-mode acceptEdits'\ncq() { claude -p \"$*\"; }"),
-      note("", "Linux has no official desktop app in the guide, but Anthropic’s setup page links a Linux desktop download. The sandbox can silently fall back to unsandboxed if seccomp is unavailable; set <code>sandbox.failIfUnavailable: true</code> in managed settings to fail hard."));
+      note("", "Anthropic’s setup page links a Linux desktop download (the guide says macOS/Windows only; see Sources). On Linux the sandbox uses seccomp and can silently fall back to unsandboxed; set <code>sandbox.failIfUnavailable: true</code>."));
   }
   if (OS === "mac") {
     h("macOS troubleshooting");
     add(cb("“command not found” after install", "source ~/.zshrc    # or ~/.bashrc\necho $PATH | tr ':' '\\n' | grep .local/bin\nwhich -a claude"),
       cb("Permission denied on /usr/local (npm install): fix ownership, do not use sudo with npm", "sudo chown -R $(whoami) /usr/local"),
-      cb("Homebrew housekeeping", "brew upgrade claude-code        # or claude-code@latest\nbrew cleanup\nexport CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1"),
+      cb("Homebrew housekeeping and opt-in auto-upgrade", "brew upgrade claude-code        # or claude-code@latest\nbrew cleanup\n# settings.json env: CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1"),
       cb("MCP logs", "claude --debug='mcp'\ntail -f ~/Library/Logs/Claude/mcp*.log"),
       cb("Shell shortcuts (~/.zshrc)", "alias cc='claude'\nalias ccp='claude --permission-mode plan'\ncq() { claude -p \"$*\"; }"),
-      note("", "The sandbox on macOS uses Seatbelt. If the install curl is blocked, check firewall/VPN settings."));
+      note("", "The macOS sandbox uses Seatbelt. If the install curl is blocked, check firewall/VPN. Claude <b>Desktop</b> may install browser native-messaging manifests (macOS paths in the <a href=\"#privacy\">privacy section</a>)."));
   }
-  if (OS === "win") {
+  if (w) {
     h("Windows troubleshooting and PowerShell");
     add(cb("PATH not updated after npm install", "$env:Path += \";$env:APPDATA\\npm\"\nGet-Command claude"),
-      cb("Enable the PowerShell tool when Git for Windows is installed (Bedrock/Vertex/Foundry sessions; on by default for claude.ai and Console accounts). 0 turns it off", "setx CLAUDE_CODE_USE_POWERSHELL_TOOL 1"),
-      cb("MCP paths: use forward slashes or doubled backslashes", "claude mcp add fs -- npx -y @modelcontextprotocol/server-filesystem C:/Users/you/Documents"),
+      cb("PowerShell tool when Git for Windows is installed (on by default for claude.ai/Console accounts; opt in on Bedrock/Vertex/Foundry; 0 turns it off)", "setx CLAUDE_CODE_USE_POWERSHELL_TOOL 1"),
+      cb("MCP paths: forward slashes or doubled backslashes", "claude mcp add fs -- npx -y @modelcontextprotocol/server-filesystem C:/Users/you/Documents"),
       cb("MCP logs", "claude --debug='mcp'\nGet-Content \"$env:APPDATA\\Claude\\logs\\mcp*.log\" -Wait -Tail 50"),
       cb("Profile shortcuts ($PROFILE)", "if (!(Test-Path $PROFILE)) { New-Item -Path $PROFILE -Type File -Force }\nnotepad $PROFILE\n# add:\nfunction cc { claude $args }\nfunction ccp { claude --permission-mode plan $args }\nfunction cq { claude -p ($args -join ' ') }"),
       cb("Hooks without Python: PowerShell command form from the guide", `{ "type": "command", "command": "powershell -ExecutionPolicy Bypass -File .claude/hooks/security-check.ps1", "timeout": 5 }`),
-      cb("Store an MCP token in Credential Manager", "cmdkey /generic:\"claude-mcp-github\" /user:\"token\" /pass:\"<token>\""),
-      note("", "Native Windows has <b>no sandboxing</b>; WSL 2 does. Worktree sharing needs junction points instead of symlinks. The guide’s older <code>tools.powershell.enabled</code> setting disagrees with Anthropic’s setup page, which uses the environment variable above; I trust Anthropic."));
+      cb("Keep an MCP token in Credential Manager", "cmdkey /generic:\"claude-mcp-github\" /user:\"token\" /pass:\"<token>\""),
+      note("", "Native Windows has <b>no sandboxing</b>; WSL 2 does. Worktree sharing needs junction points instead of symlinks. Guide-only <code>tools.powershell.enabled</code> disagrees with Anthropic’s env var above; I trust Anthropic."));
   }
-  if (OS === "android") {
-    h("Termux extras (community wrapper)");
-    add(cb("Force a wrapper update check; architecture and battery prerequisites", "claude --update-now\nuname -m            # aarch64 required\ntermux-wake-lock"),
-      cb("Common tool bundle the Path A installer offers (~200 MB)", "pkg install git gh wget jq python openssh tree proot proot-distro make clang file xxd htop bat fzf -y"),
-      note("bad", "Path A writes a DNS preload using Google 8.8.8.8 / 8.8.4.4 for the bundled resolver. If you use private or VPN DNS, read the repo’s security model first. Termux from the Play Store is a separate experimental branch; stay on F-Droid or GitHub releases and do not mix sources. Path C (Android’s Linux VM via AVF) exists but is experimental and device-limited."));
-  }
-  h("Uninstall (" + OSES.find(o => o[0] === OS)[1] + ")");
-  add(cb("Remove the binary, then config if you want a clean slate (this deletes settings, MCP config and session history)", isWin()
+  h("Uninstall (" + label + ")");
+  add(cb("Remove the binary; config removal below it deletes settings, MCP config and session history", w
     ? "Remove-Item \"$env:USERPROFILE\\.local\\bin\\claude.exe\" -Force\nRemove-Item \"$env:USERPROFILE\\.local\\share\\claude\" -Recurse -Force\nwinget uninstall Anthropic.ClaudeCode      # if installed with WinGet\nnpm uninstall -g @anthropic-ai/claude-code  # if installed with npm\n# config (optional):\nRemove-Item \"$env:USERPROFILE\\.claude\" -Recurse -Force\nRemove-Item \"$env:USERPROFILE\\.claude.json\" -Force"
-    : "rm -f ~/.local/bin/claude\nrm -rf ~/.local/share/claude\n" + (OS === "mac" ? "brew uninstall --cask claude-code      # or claude-code@latest\n" : OS === "linux" ? "sudo apt remove claude-code && sudo rm /etc/apt/sources.list.d/claude-code.list /etc/apt/keyrings/claude-code.asc\n# dnf: sudo dnf remove claude-code && sudo rm /etc/yum.repos.d/claude-code.repo\n" : "") + "npm uninstall -g @anthropic-ai/claude-code   # if installed with npm\n# config (optional):\nrm -rf ~/.claude && rm ~/.claude.json"),
-    para("If <code>claude</code> still runs afterwards you have a second install or an old shell alias: <code>" + (isWin() ? "Get-Command claude -All" : "which -a claude") + "</code>."));
-  if (nix || isWin()) add(cb("Verify binary integrity (signed manifest, per Anthropic)", "# download manifest.json and manifest.json.sig for your version, then:\ngpg --with-fingerprint --verify manifest.json.sig manifest.json\n# compare the primary key fingerprint with the one on Anthropic's setup page, then check the SHA256 of your binary against manifest.json"));
-  h("Remote Control: drive this session from phone, tablet or browser");
-  add(cb("Start (needs Claude Code 2.1.51+, Pro/Max/Ultra/Team/Enterprise login, not an API key)", "claude remote-control            # add --verbose for logs, --sandbox to restrict\n# or inside a session:\n/remote-control      # alias /rc\n/config              # toggle “Remote Control: auto-enable”"),
-    para("Press <b>spacebar</b> for the QR code, open the session URL in any browser, or open the Claude app. Execution stays local over outbound HTTPS only. Limits: one active session at a time, the terminal must stay open, about 10 minutes of disconnect before it expires."),
-    note("bad", "<b>The session URL is a live access key.</b> Treat it like a password; avoid shared or untrusted machines. On Team/Enterprise an owner must enable Remote Control first."),
-    note("", "<b>iPhone bug (guide, March 2026):</b> the QR code may open the app without showing the session. Workaround: open <code>claude.ai/code</code> in Safari, or paste the session URL there."),
-    cb("Keep a remote session alive on a server (survives laptop reboot)", "tmux new-session -s claude-server\nclaude remote-control\n# detach Ctrl+b d; reattach: tmux attach -t claude-server"));
+    : "rm -f ~/.local/bin/claude\nrm -rf ~/.local/share/claude\n" + (OS === "mac" ? "brew uninstall --cask claude-code      # or claude-code@latest\n" : "sudo apt remove claude-code && sudo rm /etc/apt/sources.list.d/claude-code.list /etc/apt/keyrings/claude-code.asc   # apt installs only\n# dnf: sudo dnf remove claude-code && sudo rm /etc/yum.repos.d/claude-code.repo\n") + "npm uninstall -g @anthropic-ai/claude-code   # if installed with npm\n# config (optional):\nrm -rf ~/.claude && rm ~/.claude.json"),
+    para("If <code>claude</code> still runs afterwards you have a second install or an old alias: <code>" + (w ? "Get-Command claude -All" : "which -a claude") + "</code>."),
+    cb("Verify binary integrity (signed manifest, per Anthropic)", "# download manifest.json and manifest.json.sig for your version, then:\ngpg --with-fingerprint --verify manifest.json.sig manifest.json\n# compare the primary key fingerprint with Anthropic's setup page, then check your binary's SHA256 against manifest.json"));
+  remoteSection(add, h);
 }
 
 /* ---------- harness ---------- */
@@ -217,7 +236,7 @@ async function getFile(p) {
 function renderHarnessCmds() {
   $("#h-tag").textContent = OSES.find(o => o[0] === OS)[1];
   const w = isWin(), z = w ? "$HOME\\Downloads\\gatehouse-harness.zip" : "~/Downloads/gatehouse-harness.zip";
-  $("#h-install").replaceChildren(
+  $("#h-install").replaceChildren(...(OS === "ios" ? [note("", "iOS: these run on the Mac/Linux/Windows host or server where Claude Code lives, not on the phone. Shown as bash.")] : []),
     cb("Unpack into your project root. -n / no -Force means existing files are NOT overwritten", w
       ? `cd C:\\path\\to\\project\nExpand-Archive -Path ${z} -DestinationPath .\nGet-Content gitignore.snippet | Add-Content .gitignore\nRemove-Item gitignore.snippet\ngit status --short`
       : `cd /path/to/project\nunzip -n ${z}${OS === "android" ? "   # pkg install unzip; Android downloads live in ~/storage/downloads after termux-setup-storage" : ""}\ncat gitignore.snippet >> .gitignore && rm gitignore.snippet\ngit status --short`),
@@ -227,7 +246,7 @@ function renderHarnessCmds() {
       : "git check-ignore -v .env .env.local secrets/x.txt a.pem a.key\ngit check-ignore -v .env.example || echo '.env.example is tracked: good'"));
   const py = $("#py-cmd").value;
   $("#h-test").replaceChildren(
-    cb("One command: 30 fixtures through both scripts", `${py} .claude/hooks/test_hooks.py\n# expected last line: 30/30 fixtures passed`),
+    cb("One command: 34 fixtures through both scripts", `${py} .claude/hooks/test_hooks.py\n# expected last line: 34/34 fixtures passed`),
     cb("Or by hand: should print a JSON deny", w
       ? `'{"tool_name":"Write","tool_input":{"file_path":".env"}}' | ${py} .claude/hooks/protect-paths.py`
       : `printf '%s\\n' '{"tool_name":"Write","tool_input":{"file_path":".env"}}' | ${py} .claude/hooks/protect-paths.py`),
@@ -346,6 +365,7 @@ function renderModules() {
 const WATCH_RE = "(^|/)(CLAUDE(\\.local)?\\.md|AGENTS\\.md|\\.mcp\\.json|Makefile|justfile|Dockerfile|package\\.json|pyproject\\.toml)$|^\\.claude/|\\.(sh|ps1|bat|cmd)$|^\\.github/workflows/";
 function renderIntakeCmds() {
   $("#intake-cmds").replaceChildren(
+    ...(OS === "ios" ? [note("", "iOS: run these on the host computer or server (bash shown), not on the phone.")] : []),
     note("", "<b>Order matters:</b> clone, <u>do not start Claude</u>, list the risky files, read them, then launch."),
     cb("List files that can steer Claude or execute code", pick({
       sh: `git clone <repo-url> target && cd target\ngit ls-files | grep -Ei '${WATCH_RE}'\nls -la .claude 2>/dev/null\ngit log -5 --stat -- .claude CLAUDE.md .mcp.json`,
@@ -416,6 +436,8 @@ const SOURCES = [
   ["Ultimate Guide: learning path 01, 03, 06 + cheatsheet", "https://github.com/FlorianBruniaux/claude-code-ultimate-guide/tree/main/guide", "v3.46.0, 2026-11-23", "Named practitioner, versioned, cites official docs"],
   ["Ultimate Guide: 02, 04, 05, hooks reference, MCP page", "https://cc.bruniaux.com/guide/ultimate-guide/", "2026-12-01 (fetched)", "Used for commands and exit-code semantics"],
   ["claude-code-android (community)", "https://github.com/ferrumclaudepilgrim/claude-code-android", "2026-12-01 (fetched)", "Single community source for Termux; dated device checks inside"],
+  ["Local folder: guide whitepaper PDFs (privacy 06 used in full; security, team, architecture, reference, learning, cheatsheet only skimmed)", "https://cc.bruniaux.com/guide/", "Guide v3.44.1, Dec 2026 (local files)", "Named author, versioned; older than the live v3.46.0"],
+  ["Local folder: earlier Gatehouse app (chapters on loops, patterns, landscape, evaluation, boundaries, context)", "https://github.com/BoozeLee/gatehouse", "your workspace", "Ported into section 3b"],
   ["npm: claude-code-ultimate-guide-mcp", "https://www.npmjs.com/package/claude-code-ultimate-guide-mcp", "2026-12-01 (npm view)", "Registry says latest = 1.3.8"],
 ];
 function renderSources() {
@@ -429,15 +451,89 @@ function renderSources() {
       el("li", {}, "Termux: the native-binary breakage (issue #50270) and every workaround come from community sources only. [single source]")),
     el("h3", {}, "Not verified"),
     el("ul", {},
-      el("li", {}, "Hooks were tested on Linux with Python 3 only (30/30 fixtures). Windows, macOS and Termux paths are untested by me."),
-      el("li", {}, "The PDFs/EPUB in ClaudeLexicon (guide v3.44.1) could not be text-extracted here (no PDF tools), so I compared against the live guide v3.46.0 instead."),
+      el("li", {}, "Hooks were tested on Linux with Python 3 only (34/34 fixtures). Windows, macOS and Termux paths are untested by me."),
+      el("li", {}, "Local PDFs: privacy was ported fully; the security, team, architecture and reference whitepapers (about 12,000 lines) and the EPUB were not mined line by line. The live guide v3.46.0 was used for commands."),
+      el("li", {}, "The privacy chapter’s Chrome native-messaging paths are macOS-only as documented; I did not add Linux/Windows equivalents."),
       el("li", {}, "I did not install Claude Code or probe runtime hook loading in this session."),
       el("li", {}, "Modules 07 to 11 condense the cheatsheet and guide summaries; open the linked guide pages for depth.")));
 }
 
+/* ---------- privacy (guide whitepaper 06, v3.44.1) ---------- */
+function renderPrivacy() {
+  const b = $("#privacy-body"); b.replaceChildren();
+  const w = isWin(), ios = OS === "ios";
+  b.append(
+    para("In a normal session, file contents Claude reads, shell output, MCP results and error traces are sent to the model provider. An unread file is not uploaded just because it exists, but a shell command, MCP tool or approved read can pull it in. Typical examples: reading <code>src/app.ts</code> sends the whole file; <code>git status</code> sends its output; reading <code>.env</code> sends your keys."),
+    el("h3", {}, "Retention tiers (guide, Dec 2026; confirm for your account)"),
+    (() => { const t = el("table", {}, el("thead", {}, el("tr", {}, ...["Account","Ordinary retention","Training"].map(x => el("th", {}, x)))), el("tbody", {},
+      ...[["Consumer, model improvement ON","5 years","Enabled by your choice"],["Consumer, model improvement OFF","30 days","Off"],["Team / Enterprise / direct API","30 days standard","Off unless separately opted in"],["Qualified ZDR organization","No ordinary inference retention","Off"]].map(r => el("tr", {}, ...r.map(x => el("td", {}, x)))))); return t; })(),
+    para("Local transcripts are plaintext under <code>" + (w ? "%USERPROFILE%\\.claude\\projects\\" : "~/.claude/projects/") + "</code>, normally kept 30 days (<code>cleanupPeriodDays</code>). ZDR is a retention control, not a GDPR/HIPAA/PCI certification; cloud sessions, Remote Control and feedback are disabled under ZDR."),
+    ios ? note("", "On iOS there are no local transcripts; sessions and data live on the host computer or in the cloud, so apply these settings there.") : "",
+    el("h3", {}, "Turn off optional traffic (works on every OS via settings.json)"),
+    cb("~/.claude/settings.json" + (w ? " (%USERPROFILE%\\.claude\\settings.json)" : ""), `{\n  "env": {\n    "DISABLE_TELEMETRY": "1",\n    "DISABLE_ERROR_REPORTING": "1",\n    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",\n    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",\n    "DISABLE_FEEDBACK_COMMAND": "1",\n    "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"\n  }\n}`),
+    cb("Or per shell (a variable set in another terminal does not affect a running process)", w ? "$env:CLAUDE_CODE_SUBPROCESS_ENV_SCRUB = \"1\"\n$env:DISABLE_FEEDBACK_COMMAND = \"1\"\nsetx DISABLE_TELEMETRY 1   # persists for new terminals" : "export CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1   # strips cloud tokens from subprocesses (v2.1.83+)\nexport DISABLE_FEEDBACK_COMMAND=1           # /feedback, /bug, /share can include conversation content\nexport DISABLE_TELEMETRY=1"),
+    el("h3", {}, "Deny rules: the first line of defence (text matching only)"),
+    cb(".claude/settings.json", `{\n  "permissions": {\n    "deny": [\n      "Read(./.env*)", "Edit(./.env*)", "Write(./.env*)",\n      "Bash(cat .env*)", "Bash(head .env*)", "Bash(env)", "Bash(printenv*)",\n      "Read(./secrets/**)", "Read(./**/credentials*)",\n      "Read(./**/*.pem)", "Read(./**/*.key)", "Read(./**/service-account*.json)"\n    ]\n  },\n  "sandbox": { "failIfUnavailable": true }\n}`),
+    note("", "Limits (guide): deny rules are pattern matches, not intent checks (<code>cat .env</code> vs <code>head .env</code>), and files outside the workspace are unprotected by default. That is why the Gatehouse hooks exist as a second layer. <code>env</code> and <code>printenv</code> dump every secret in one request, hence the deny entries. <code>failIfUnavailable</code> stops Claude rather than silently running unsandboxed."),
+    el("h3", {}, "Database MCP servers"),
+    para("Use read-only credentials, a replica or dev copy, and never production write access from an agent. Incidents reported by the community: <code>.env</code> read by default, <code>DROP TABLE</code> attempts through a misconfigured MCP server, credentials exposed via environment variables, injection through a malicious MCP server. <b>Claude Code is securable, not secure by default.</b>"),
+    OS === "mac" ? el("div", {}, el("h3", {}, "macOS: Claude Desktop browser native-messaging manifests (guide, April 2026)"),
+      para("Claude Desktop writes helper manifests into the NativeMessagingHosts folder of every Chromium browser it finds, without a clear opt-in. Audit, then remove what you do not want:"),
+      cb("Audit and remove (repeat per browser, then restart it)", "ls ~/Library/Application\\ Support/Google/Chrome/NativeMessagingHosts/\ncat ~/Library/Application\\ Support/Google/Chrome/NativeMessagingHosts/com.anthropic.claude_browser_extension.json\nrm ~/Library/Application\\ Support/Google/Chrome/NativeMessagingHosts/com.anthropic.claude_browser_extension.json")) : "",
+    para("Review checklist: identify the account, provider and contract; record the effective retention rather than inferring it from a plan label; check each MCP destination separately. A configuration check alone cannot establish legal compliance."));
+}
+
+/* ---------- concepts (ported from the earlier Gatehouse app + guide chapters) ---------- */
+const JOBS = [
+  ["A write to .env must fail even if the prompt says to ignore the rules", "Deterministic gate", "PreToolUse hook. CLAUDE.md cannot hold this; protect-paths.py is the gate."],
+  ["A risky refactor should be explored before anything is edited", "Plan, then execute", "/plan or plan permission mode. The plan is a proposal; acceptance is still a person."],
+  ["Someone should review the diff without being able to change it", "Context isolation", "A subagent whose tools are Read, Grep and Glob. No Bash: Bash would smuggle edits back in."],
+  ["Testing conventions matter often, but not in every session’s opening context", "Progressive disclosure", "A skill. The description routes; the body loads on use. Do not park it in CLAUDE.md."],
+  ["Tests, then a review, then a fix, in that order", "Evaluator, then optimizer", "Judgment can sit in agents. The order cannot, unless a script or person checks the review artifact exists before the fix starts."],
+  ["The same command keeps failing and the model retries it", "Circuit breaker", "Stop after repeated identical failures and record the last output. Another retry is not new evidence."],
+];
+const TERMS = [["Context","What this call can see: messages, instructions, tool results."],["Memory","What a later call can load because it was stored. The window is not memory."],["Harness","The runtime around the model. The repository harness is the project layer on top."],["Permission","Whether a tool call may run. Distinct from an instruction asking the model to behave."],["Hook","A local program on a Claude Code event. Not a git hook."],["Skill","A routed procedure whose body loads on use. Not an enforced gate."],["MCP","A protocol from a host to a server exposing tools. Not a trust decision."],["Bare mode","claude --bare skips auto-discovery of hooks, skills, MCP and CLAUDE.md, so a run depends only on the flags you passed."]];
+const QUIZ = [
+  ["You add “never stage .env” to CLAUDE.md. Next session stages it anyway. What did you test?", "Instruction following, and it failed. You did not test a control. A deny hook or permission rule can still refuse after the model ignores the line."],
+  ["An MCP server connects first try. May the agent send mail through it?", "No. Connection, tool availability, credentials and authorization are separate. The intake note should name the command the server runs before any tool call."],
+  ["The agent works in a second git worktree. Can it read ~/.ssh or open the network?", "The worktree does not answer that. It separates branches and files. Check the sandbox, permission rules and hooks."],
+  ["Switching models makes a fine tool sequence fail. Is the harness innocent because you did not edit it?", "No. The model-harness pair changed. Read the tool request and result before blaming only the model or only the prompt."],
+];
+function renderConcepts() {
+  const b = $("#concepts-body"); b.replaceChildren();
+  const d = (title, ...kids) => { const e = el("details", { class: "mod" }, el("summary", {}, title)); e.append(...kids); b.append(e); };
+  d("Loops and graphs: the smallest loop that can stop",
+    para("A loop is repeated work with a feedback horizon; a graph is the topology (branches, joins, checkpoints). Write the contract before adding a node."),
+    cb("Loop contract", "Stop when: the verification command exits 0\nVerify with: one command a person can rerun\nJudge: the human, on the diff\nBudget: stop after repeated identical failures\nDo not: open a second loop because the first felt unfinished"),
+    para("Separate execution from governance (the model edits; a hook or test decides eligibility). Recover process and product separately: a crashed session is not a reverted file, and checkpoints miss Bash side effects. Identical stderr is a stop, not a reason for one more try. Use an explicit graph only when work splits and joins; an enforceable gate is a hook or a command whose exit you read."));
+  const sel = el("select", {}, ...JOBS.map((j, i) => el("option", { value: i }, j[0]))), out = el("div", { class: "callout" });
+  const show = () => { const j = JOBS[sel.value]; out.replaceChildren(el("b", {}, j[1]), el("br"), j[2]); }; sel.onchange = show; show();
+  d("Design patterns: pick the mechanism, not the metaphor", para("Which component can refuse, remember or isolate? Choose a job:"), sel, out,
+    para("Also native: orchestrator-workers, compaction and the goal loop. Permissions fire, then hooks, then the tool; put a guarantee in the last component that still runs when the prose is ignored. Analogies: Observer → hooks, Mediator → subagent orchestration, Memento → checkpoints, Circuit Breaker → limits, Saga → staged tasks."));
+  d("Harness landscape: four layers, not four Claude Codes", el("ul", {},
+    el("li", {}, "Model: generates from what it was given; swapping it does not install your rules."),
+    el("li", {}, "Runtime harness: assembles context, exposes tools, applies permissions, runs the loop. Claude Code is one."),
+    el("li", {}, "Repository harness: the project’s instructions, setup and gates. One short CLAUDE.md, one skill, two refusal hooks, a verification command you can run without a model."),
+    el("li", {}, "Orchestrator: many sessions, a board, a merge queue. Add it when one session cannot hold the job.")),
+    para("A harness optimizer is a further layer, not a sign of maturity. Test-drive any harness with a task you know the answer to, including one it must refuse, and record model, harness version and what you did not try."));
+  d("Evaluation: score the pair you ran", el("ul", {},
+    el("li", {}, "You evaluate a model-harness pair; a model swap is a different pair."),
+    el("li", {}, "Temperature zero is not determinism; one replay is not proof."),
+    el("li", {}, "A mocked tool proves behavior against the mock, not the real provider, credential or schema."),
+    el("li", {}, "Reviewer agreement is not correctness; say which you measured.")),
+    para("The only score claimed here: the hook fixtures (pass/deny/ask incl. malformed input). Loading in Claude Code is a second case; a live session is a third, covering only paths you tried. LLM-as-judge stays off the blocking path and needs a person to calibrate."));
+  const terms = el("div", {}, ...TERMS.map(t => el("p", {}, el("b", {}, t[0] + ". "), t[1])));
+  const quiz = QUIZ.map(q => { const a = el("p", { class: "muted" }); a.hidden = true; const bt = el("button", { class: "btn", type: "button" }, "Show the check"); bt.onclick = () => { a.hidden = !a.hidden; bt.textContent = a.hidden ? "Show the check" : "Hide"; }; a.textContent = q[1]; return el("div", { class: "find" }, el("b", {}, q[0]), el("br"), bt, a); });
+  d("Boundaries, glossary and self-check", terms, ...quiz);
+  d("Context engineering: carry the smallest context that can do the task",
+    el("ul", {}, el("li", {}, "The task the user actually typed."), el("li", {}, "The intake note, after the files were read."), el("li", {}, "The files the change touches, not the tree."), el("li", {}, "The one command that verifies it.")),
+    para("Context rot is a window full of almost-relevant tool output. Compaction summarizes and continues; <code>/clear</code> starts over; CLAUDE.md is re-read after compaction, a rule that lived only in chat may not be. Adopt compression tools only after you measure a real overflow."),
+    cb("Commands", "/context      # token breakdown\n/compact      # summarize, keep going (~70%)\n/clear        # unrelated next task\n/autocompact 500k"));
+}
+
 /* ---------- boot ---------- */
 function renderAll() {
-  renderIdentity(); renderInstall(); renderPlatform(); renderHarnessCmds(); renderModules(); renderIntakeCmds(); renderMobile(); renderMcp();
+  renderIdentity(); renderInstall(); renderPlatform(); renderPrivacy(); renderConcepts(); renderHarnessCmds(); renderModules(); renderIntakeCmds(); renderMobile(); renderMcp();
   $("#os-note").textContent = "Showing commands for: " + OSES.find(o => o[0] === OS)[1] + (OS === detectOS() ? " (auto-detected)" : "");
 }
 function boot() {

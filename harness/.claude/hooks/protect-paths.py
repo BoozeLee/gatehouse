@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""PreToolUse hook (Write|Edit|MultiEdit|NotebookEdit).
+"""PreToolUse hook (Read|Write|Edit|MultiEdit|NotebookEdit).
+Read is denied for secret paths only (reading CLAUDE.md etc. is fine).
 
 deny  -> secrets: .env, .env.* (not .env.example), secrets/, *.pem, *.key
 ask   -> CLAUDE.md, .claude/*, .mcp.json, shell scripts, build files
@@ -30,7 +31,7 @@ except (json.JSONDecodeError, UnicodeDecodeError):
     decide("deny", "Gatehouse: hook input was not valid JSON.")
 
 if not isinstance(payload, dict) or payload.get("tool_name") not in {
-        "Write", "Edit", "MultiEdit", "NotebookEdit"}:
+        "Read", "Write", "Edit", "MultiEdit", "NotebookEdit"}:
     decide("deny", "Gatehouse: unexpected tool for protect-paths.")
 
 ti = payload.get("tool_input")
@@ -41,6 +42,6 @@ if not isinstance(path, str) or not path.strip():
 
 if is_secret(path):
     decide("deny", f"Gatehouse: {path} is a protected secret path.")
-if needs_review(path):
+if payload.get("tool_name") != "Read" and needs_review(path):
     decide("ask", f"Gatehouse: {path} can change what runs later. Review the diff.")
 raise SystemExit(0)

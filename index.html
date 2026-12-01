@@ -12,8 +12,8 @@
 <header class="top">
   <a class="brand" href="#top">Gatehouse</a>
   <nav>
-    <a href="#setup">Setup</a><a href="#platform">Per-OS</a><a href="#harness">Harness</a><a href="#learn">Learn</a>
-    <a href="#intake">Intake</a><a href="#mobile">Mobile</a><a href="#mcp">Guide MCP</a><a href="#sources">Sources</a>
+    <a href="#setup">Setup</a><a href="#platform">Per-OS</a><a href="#privacy">Privacy</a><a href="#harness">Harness</a><a href="#learn">Learn</a>
+    <a href="#concepts">Concepts</a><a href="#intake">Intake</a><a href="#mobile">Mobile</a><a href="#mcp">Guide MCP</a><a href="#sources">Sources</a>
   </nav>
 </header>
 
@@ -49,6 +49,11 @@
     <div id="platform-body"></div>
   </section>
 
+  <section id="privacy">
+    <h2>1c. Privacy and data: what leaves your machine</h2>
+    <div id="privacy-body"></div>
+  </section>
+
   <section id="harness">
     <h2>2. The harness: hooks that actually block</h2>
     <p>A line in <code>CLAUDE.md</code> is not a lock. A hook is. These three hooks run as you, so <strong>read them before enabling</strong>. Exit code <code>1</code> does not block a tool call; the scripts return an explicit <code>deny</code> or <code>ask</code> as JSON and exit <code>0</code>.</p>
@@ -56,7 +61,7 @@
       <thead><tr><th>Piece</th><th>Enforces</th></tr></thead>
       <tbody>
         <tr><td><code>.gitignore</code> block</td><td><code>.env</code>, <code>.env.*</code>, <code>!.env.example</code>, <code>secrets/</code>, <code>*.pem</code>, <code>*.key</code></td></tr>
-        <tr><td><code>protect-paths.py</code></td><td>Denies writes to secret paths. Asks before CLAUDE.md, <code>.claude/</code>, <code>.mcp.json</code>, shell scripts, build files</td></tr>
+        <tr><td><code>protect-paths.py</code></td><td>Denies reads and writes of secret paths. Asks before CLAUDE.md, <code>.claude/</code>, <code>.mcp.json</code>, shell scripts, build files</td></tr>
         <tr><td><code>guard-shell.py</code></td><td>Denies download-into-shell and commands that read or stage secrets. Asks before <code>git config --global</code>, <code>git add .</code>, <code>*.sh</code></td></tr>
         <tr><td><code>session-intake.py</code> + skill</td><td>Lists steering files at startup and tells Claude to write an intake note before obeying them</td></tr>
       </tbody>
@@ -70,7 +75,7 @@
     </div>
     <h3>Install it into a project <span class="tag" id="h-tag"></span></h3>
     <div id="h-install"></div>
-    <h3>Test the rules (30 fixtures pass on Linux in my run)</h3>
+    <h3>Test the rules (34 fixtures pass on Linux in my run)</h3>
     <p>These feed JSON to each script. They prove the scripts decide correctly. They do <em>not</em> prove Claude Code loaded your settings.</p>
     <div id="h-test"></div>
     <h3>Prove Claude Code loads them (the runtime probe)</h3>
@@ -90,6 +95,11 @@
     <p>Condensed from the Ultimate Guide learning path (modules 01–06) and its core/ecosystem pages. Tick items as you go; progress stays in this browser only.</p>
     <div id="progress" class="bar"><i></i></div>
     <div id="modules"></div>
+  </section>
+
+  <section id="concepts">
+    <h2>3b. Concepts: loops, patterns, harnesses, evaluation, context</h2>
+    <div id="concepts-body"></div>
   </section>
 
   <section id="intake">
