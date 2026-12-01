@@ -1,0 +1,49 @@
+:root{--bg:#faf9f5;--fg:#1f1e1d;--mut:#6b6a66;--card:#fff;--line:#e5e2d8;--acc:#c4552d;--code:#14130f;--codefg:#f1efe6;--ok:#2f7d4f;--warn:#a86a00;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#171613;--fg:#ebe8de;--mut:#a09d92;--card:#201f1b;--line:#33312b;--acc:#e08a64;--code:#0d0c0a;--codefg:#ece9df;--ok:#6cc08a;--warn:#e0a63c;--bad:#f0877f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:var(--acc)}
+.top{position:sticky;top:0;z-index:5;display:flex;gap:16px;align-items:center;justify-content:space-between;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:700;text-decoration:none;color:var(--fg)}
+nav{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+nav a{text-decoration:none;color:var(--mut)}nav a:hover{color:var(--acc)}
+main{max-width:900px;margin:0 auto;padding:0 16px 64px}
+section{padding-top:36px}
+h1{font-size:clamp(28px,6vw,44px);line-height:1.1;margin:32px 0 8px}
+h2{font-size:24px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{font-size:17px;margin-top:28px}
+.tag{font-size:12px;font-weight:500;color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:6px}
+.muted{color:var(--mut)}.small{font-size:14px}
+code{font:0.9em ui-monospace,Menlo,Consolas,monospace;background:color-mix(in srgb,var(--fg) 8%,transparent);padding:1px 5px;border-radius:4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.seg button{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit}
+.seg button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer}
+.btn:disabled{opacity:.5}
+.cb{position:relative;margin:10px 0}
+.cb .lbl{font-size:12px;color:var(--mut);margin:0 0 3px}
+.cb pre{margin:0;background:var(--code);color:var(--codefg);padding:12px 70px 12px 14px;border-radius:8px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.cb button{position:absolute;right:8px;bottom:8px;font-size:12px;background:#ffffff1f;color:var(--codefg);border:1px solid #ffffff33;border-radius:6px;padding:3px 9px;cursor:pointer}
+.cb.noln pre{white-space:pre-wrap}
+.callout{border-left:4px solid var(--warn);background:var(--card);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0;font-size:15px}
+.callout.ok{border-color:var(--ok)}.callout.bad{border-color:var(--bad)}
+.form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:12px 0}
+label{font-size:14px;display:flex;flex-direction:column;gap:3px}
+label.chk{flex-direction:row;align-items:center;gap:6px}
+label.block{margin:12px 0}
+input,select,textarea{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);min-width:220px}
+textarea{width:100%;font:13px ui-monospace,Menlo,monospace}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+.mod{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:10px 0;padding:0 14px}
+.mod summary{cursor:pointer;padding:12px 0;font-weight:600}
+.mod .meta{font-weight:400;color:var(--mut);font-size:13px;margin-left:8px}
+.chkl{list-style:none;padding:0}
+.chkl li{display:flex;gap:8px;align-items:flex-start;margin:4px 0}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:12px 0}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.find{padding:8px 12px;border-radius:8px;border:1px solid var(--line);margin:6px 0;background:var(--card)}
+.find b.high{color:var(--bad)}.find b.med{color:var(--warn)}
+footer{max-width:900px;margin:0 auto;padding:24px 16px 48px;color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+details summary{cursor:pointer}
+@media (max-width:560px){input,select{min-width:0;width:100%}.form>*{flex:1 1 100%}}
