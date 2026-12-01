@@ -141,6 +141,69 @@ function renderInstall() {
     cb("PATH check", pick({ sh: "echo $PATH | tr ':' '\\n' | grep -F .local/bin\nls -l ~/.local/bin/claude", win: "$env:Path -split ';' | Select-String claude\nGet-Command claude" })));
 }
 
+
+/* ---------- per-OS reference ---------- */
+function renderPlatform() {
+  $("#plat-os").textContent = OSES.find(o => o[0] === OS)[1];
+  const b = $("#platform-body"); b.replaceChildren();
+  const add = (...n) => b.append(...n), h = t => add(el("h3", {}, t));
+  const nix = OS === "linux" || OS === "mac" || OS === "android";
+  h("Pin a version or channel, control updates");
+  add(cb("Install stable channel or an exact version", isWin()
+    ? "& ([scriptblock]::Create((irm https://claude.ai/install.ps1))) stable\n& ([scriptblock]::Create((irm https://claude.ai/install.ps1))) 2.1.89\n# CMD: curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd stable && del install.cmd"
+    : "curl -fsSL https://claude.ai/install.sh | bash -s stable\ncurl -fsSL https://claude.ai/install.sh | bash -s 2.1.89"),
+    cb("~/.claude/settings.json (" + (isWin() ? "%USERPROFILE%\\.claude\\settings.json" : "~/.claude/settings.json") + "): stay on stable without downgrading, or stop auto-update", `{\n  "autoUpdatesChannel": "stable",\n  "minimumVersion": "<your current claude --version>",\n  "env": { "DISABLE_AUTOUPDATER": "1" }\n}`),
+    cb("Update manually and check", "claude update\nclaude doctor"));
+  if (OS === "linux") {
+    h("Linux troubleshooting");
+    add(cb("npm not found: install Node (Debian/Ubuntu)", "curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -\nsudo apt-get install -y nodejs"),
+      cb("npm global permission errors: use a home-directory prefix, never sudo npm", "mkdir ~/.npm-global\nnpm config set prefix '~/.npm-global'\necho 'export PATH=~/.npm-global/bin:$PATH' >> ~/.bashrc\nsource ~/.bashrc"),
+      cb("Alpine: use the system ripgrep (env in settings.json) and install bash first", "apk add bash curl ripgrep\n# settings.json: { \"env\": { \"USE_BUILTIN_RIPGREP\": \"0\" } }"),
+      cb("Store an MCP token in the keyring instead of a plain .env (GNOME Keyring / KWallet)", "sudo apt install libsecret-tools\nsecret-tool store --label=\"GitHub Token\" service claude key github-token\nsecret-tool lookup service claude key github-token"),
+      cb("MCP logs and diagnostics", "claude --debug='mcp'\ntail -f ~/.local/share/claude/logs/mcp*.log"),
+      cb("Shell shortcuts (~/.bashrc or ~/.zshrc)", "alias cc='claude'\nalias ccp='claude --permission-mode plan'\nalias cce='claude --permission-mode acceptEdits'\ncq() { claude -p \"$*\"; }"),
+      note("", "Linux has no official desktop app in the guide, but Anthropic’s setup page links a Linux desktop download. The sandbox can silently fall back to unsandboxed if seccomp is unavailable; set <code>sandbox.failIfUnavailable: true</code> in managed settings to fail hard."));
+  }
+  if (OS === "mac") {
+    h("macOS troubleshooting");
+    add(cb("“command not found” after install", "source ~/.zshrc    # or ~/.bashrc\necho $PATH | tr ':' '\\n' | grep .local/bin\nwhich -a claude"),
+      cb("Permission denied on /usr/local (npm install): fix ownership, do not use sudo with npm", "sudo chown -R $(whoami) /usr/local"),
+      cb("Homebrew housekeeping", "brew upgrade claude-code        # or claude-code@latest\nbrew cleanup\nexport CLAUDE_CODE_PACKAGE_MANAGER_AUTO_UPDATE=1"),
+      cb("MCP logs", "claude --debug='mcp'\ntail -f ~/Library/Logs/Claude/mcp*.log"),
+      cb("Shell shortcuts (~/.zshrc)", "alias cc='claude'\nalias ccp='claude --permission-mode plan'\ncq() { claude -p \"$*\"; }"),
+      note("", "The sandbox on macOS uses Seatbelt. If the install curl is blocked, check firewall/VPN settings."));
+  }
+  if (OS === "win") {
+    h("Windows troubleshooting and PowerShell");
+    add(cb("PATH not updated after npm install", "$env:Path += \";$env:APPDATA\\npm\"\nGet-Command claude"),
+      cb("Enable the PowerShell tool when Git for Windows is installed (Bedrock/Vertex/Foundry sessions; on by default for claude.ai and Console accounts). 0 turns it off", "setx CLAUDE_CODE_USE_POWERSHELL_TOOL 1"),
+      cb("MCP paths: use forward slashes or doubled backslashes", "claude mcp add fs -- npx -y @modelcontextprotocol/server-filesystem C:/Users/you/Documents"),
+      cb("MCP logs", "claude --debug='mcp'\nGet-Content \"$env:APPDATA\\Claude\\logs\\mcp*.log\" -Wait -Tail 50"),
+      cb("Profile shortcuts ($PROFILE)", "if (!(Test-Path $PROFILE)) { New-Item -Path $PROFILE -Type File -Force }\nnotepad $PROFILE\n# add:\nfunction cc { claude $args }\nfunction ccp { claude --permission-mode plan $args }\nfunction cq { claude -p ($args -join ' ') }"),
+      cb("Hooks without Python: PowerShell command form from the guide", `{ "type": "command", "command": "powershell -ExecutionPolicy Bypass -File .claude/hooks/security-check.ps1", "timeout": 5 }`),
+      cb("Store an MCP token in Credential Manager", "cmdkey /generic:\"claude-mcp-github\" /user:\"token\" /pass:\"<token>\""),
+      note("", "Native Windows has <b>no sandboxing</b>; WSL 2 does. Worktree sharing needs junction points instead of symlinks. The guide’s older <code>tools.powershell.enabled</code> setting disagrees with Anthropic’s setup page, which uses the environment variable above; I trust Anthropic."));
+  }
+  if (OS === "android") {
+    h("Termux extras (community wrapper)");
+    add(cb("Force a wrapper update check; architecture and battery prerequisites", "claude --update-now\nuname -m            # aarch64 required\ntermux-wake-lock"),
+      cb("Common tool bundle the Path A installer offers (~200 MB)", "pkg install git gh wget jq python openssh tree proot proot-distro make clang file xxd htop bat fzf -y"),
+      note("bad", "Path A writes a DNS preload using Google 8.8.8.8 / 8.8.4.4 for the bundled resolver. If you use private or VPN DNS, read the repo’s security model first. Termux from the Play Store is a separate experimental branch; stay on F-Droid or GitHub releases and do not mix sources. Path C (Android’s Linux VM via AVF) exists but is experimental and device-limited."));
+  }
+  h("Uninstall (" + OSES.find(o => o[0] === OS)[1] + ")");
+  add(cb("Remove the binary, then config if you want a clean slate (this deletes settings, MCP config and session history)", isWin()
+    ? "Remove-Item \"$env:USERPROFILE\\.local\\bin\\claude.exe\" -Force\nRemove-Item \"$env:USERPROFILE\\.local\\share\\claude\" -Recurse -Force\nwinget uninstall Anthropic.ClaudeCode      # if installed with WinGet\nnpm uninstall -g @anthropic-ai/claude-code  # if installed with npm\n# config (optional):\nRemove-Item \"$env:USERPROFILE\\.claude\" -Recurse -Force\nRemove-Item \"$env:USERPROFILE\\.claude.json\" -Force"
+    : "rm -f ~/.local/bin/claude\nrm -rf ~/.local/share/claude\n" + (OS === "mac" ? "brew uninstall --cask claude-code      # or claude-code@latest\n" : OS === "linux" ? "sudo apt remove claude-code && sudo rm /etc/apt/sources.list.d/claude-code.list /etc/apt/keyrings/claude-code.asc\n# dnf: sudo dnf remove claude-code && sudo rm /etc/yum.repos.d/claude-code.repo\n" : "") + "npm uninstall -g @anthropic-ai/claude-code   # if installed with npm\n# config (optional):\nrm -rf ~/.claude && rm ~/.claude.json"),
+    para("If <code>claude</code> still runs afterwards you have a second install or an old shell alias: <code>" + (isWin() ? "Get-Command claude -All" : "which -a claude") + "</code>."));
+  if (nix || isWin()) add(cb("Verify binary integrity (signed manifest, per Anthropic)", "# download manifest.json and manifest.json.sig for your version, then:\ngpg --with-fingerprint --verify manifest.json.sig manifest.json\n# compare the primary key fingerprint with the one on Anthropic's setup page, then check the SHA256 of your binary against manifest.json"));
+  h("Remote Control: drive this session from phone, tablet or browser");
+  add(cb("Start (needs Claude Code 2.1.51+, Pro/Max/Ultra/Team/Enterprise login, not an API key)", "claude remote-control            # add --verbose for logs, --sandbox to restrict\n# or inside a session:\n/remote-control      # alias /rc\n/config              # toggle “Remote Control: auto-enable”"),
+    para("Press <b>spacebar</b> for the QR code, open the session URL in any browser, or open the Claude app. Execution stays local over outbound HTTPS only. Limits: one active session at a time, the terminal must stay open, about 10 minutes of disconnect before it expires."),
+    note("bad", "<b>The session URL is a live access key.</b> Treat it like a password; avoid shared or untrusted machines. On Team/Enterprise an owner must enable Remote Control first."),
+    note("", "<b>iPhone bug (guide, March 2026):</b> the QR code may open the app without showing the session. Workaround: open <code>claude.ai/code</code> in Safari, or paste the session URL there."),
+    cb("Keep a remote session alive on a server (survives laptop reboot)", "tmux new-session -s claude-server\nclaude remote-control\n# detach Ctrl+b d; reattach: tmux attach -t claude-server"));
+}
+
 /* ---------- harness ---------- */
 const HARNESS_FILES = [".claude/settings.json", ".claude/hooks/_policy.py", ".claude/hooks/protect-paths.py", ".claude/hooks/guard-shell.py",
   ".claude/hooks/session-intake.py", ".claude/hooks/test_hooks.py", ".claude/skills/untrusted-intake/SKILL.md", "gitignore.snippet"];
@@ -367,13 +430,14 @@ function renderSources() {
     el("h3", {}, "Not verified"),
     el("ul", {},
       el("li", {}, "Hooks were tested on Linux with Python 3 only (30/30 fixtures). Windows, macOS and Termux paths are untested by me."),
+      el("li", {}, "The PDFs/EPUB in ClaudeLexicon (guide v3.44.1) could not be text-extracted here (no PDF tools), so I compared against the live guide v3.46.0 instead."),
       el("li", {}, "I did not install Claude Code or probe runtime hook loading in this session."),
       el("li", {}, "Modules 07 to 11 condense the cheatsheet and guide summaries; open the linked guide pages for depth.")));
 }
 
 /* ---------- boot ---------- */
 function renderAll() {
-  renderIdentity(); renderInstall(); renderHarnessCmds(); renderModules(); renderIntakeCmds(); renderMobile(); renderMcp();
+  renderIdentity(); renderInstall(); renderPlatform(); renderHarnessCmds(); renderModules(); renderIntakeCmds(); renderMobile(); renderMcp();
   $("#os-note").textContent = "Showing commands for: " + OSES.find(o => o[0] === OS)[1] + (OS === detectOS() ? " (auto-detected)" : "");
 }
 function boot() {
