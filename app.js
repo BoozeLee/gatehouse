@@ -436,8 +436,8 @@ const SOURCES = [
   ["Ultimate Guide: learning path 01, 03, 06 + cheatsheet", "https://github.com/FlorianBruniaux/claude-code-ultimate-guide/tree/main/guide", "v3.46.0, 2026-11-23", "Named practitioner, versioned, cites official docs"],
   ["Ultimate Guide: 02, 04, 05, hooks reference, MCP page", "https://cc.bruniaux.com/guide/ultimate-guide/", "2026-12-01 (fetched)", "Used for commands and exit-code semantics"],
   ["claude-code-android (community)", "https://github.com/ferrumclaudepilgrim/claude-code-android", "2026-12-01 (fetched)", "Single community source for Termux; dated device checks inside"],
-  ["Local folder: guide whitepaper PDFs (privacy 06 used in full; security, team, architecture, reference, learning, cheatsheet only skimmed)", "https://cc.bruniaux.com/guide/", "Guide v3.44.1, Dec 2026 (local files)", "Named author, versioned; older than the live v3.46.0"],
-  ["Local folder: earlier Gatehouse app (chapters on loops, patterns, landscape, evaluation, boundaries, context)", "https://github.com/BoozeLee/gatehouse", "your workspace", "Ported into section 3b"],
+  ["Local folder: guide whitepaper PDFs (privacy 06 used in full; security and team used; architecture, reference, learning, cheatsheet only skimmed)", "https://cc.bruniaux.com/guide/", "Guide v3.44.1, Dec 2026 (local files)", "Named author, versioned; older than the live v3.46.0"],
+  ["Local folder: earlier Gatehouse app (chapters on loops, patterns, landscape, evaluation, boundaries, context)", "https://github.com/<owner>/<repo>", "your workspace", "Ported into section 3b"],
   ["npm: claude-code-ultimate-guide-mcp", "https://www.npmjs.com/package/claude-code-ultimate-guide-mcp", "2026-12-01 (npm view)", "Registry says latest = 1.3.8"],
 ];
 function renderSources() {
@@ -452,7 +452,7 @@ function renderSources() {
     el("h3", {}, "Not verified"),
     el("ul", {},
       el("li", {}, "Hooks were tested on Linux with Python 3 only (34/34 fixtures). Windows, macOS and Termux paths are untested by me."),
-      el("li", {}, "Local PDFs: privacy was ported fully; the security, team, architecture and reference whitepapers (about 12,000 lines) and the EPUB were not mined line by line. The live guide v3.46.0 was used for commands."),
+      el("li", {}, "Local PDFs: privacy, security and team were mined for commands; architecture, reference and learning whitepapers (about 8,000 lines) and the EPUB were not. The live guide v3.46.0 was used for commands."),
       el("li", {}, "The privacy chapter’s Chrome native-messaging paths are macOS-only as documented; I did not add Linux/Windows equivalents."),
       el("li", {}, "I did not install Claude Code or probe runtime hook loading in this session."),
       el("li", {}, "Modules 07 to 11 condense the cheatsheet and guide summaries; open the linked guide pages for depth.")));
@@ -531,9 +531,56 @@ function renderConcepts() {
     cb("Commands", "/context      # token breakdown\n/compact      # summarize, keep going (~70%)\n/clear        # unrelated next task\n/autocompact 500k"));
 }
 
+/* ---------- security in depth + team (guide whitepapers 03 and 05, v3.44.1) ---------- */
+function renderSecurity() {
+  const b = $("#security-body"); b.replaceChildren();
+  const w = isWin(), ios = OS === "ios", proj = w ? "%USERPROFILE%\\.claude\\projects\\" : "~/.claude/projects/";
+  const add = (...n) => b.append(...n);
+  if (ios) add(note("", "iOS: these run on the host computer or server, not the phone. Bash shown."));
+  add(para("Five attack vectors (guide): prompt injection, MCP supply chain, agent-skill supply chain (one Feb 2026 study found findings in 36.82% of 3,984 sampled skills; a dated sample, not today’s prevalence), backdoors in <code>.claude/</code>, and destructive commands. Injection can hide in <code>CLAUDE.md</code>, README HTML comments, <code>package.json</code> scripts and code comments, using zero-width characters (U+200B–U+200D), RTL override (U+202E), ANSI escapes and null bytes."),
+    el("h3", {}, "Scan for invisible characters and hidden comments before you open a repo"),
+    cb(w ? "PowerShell" : (OS === "mac" ? "macOS (BSD grep has no -P, so use perl)" : "GNU grep"), w
+      ? "Get-ChildItem -Recurse -File -Exclude .git | Select-String -Pattern '[\\u200B-\\u200D\\u202E\\u2060\\uFEFF]|\\x1b\\[' | Select-Object -First 30\nGet-ChildItem -Recurse -Include README*,*.md | Select-String '<!--'"
+      : OS === "mac"
+        ? "grep -rIl --exclude-dir=.git . | xargs perl -CSD -ne 'print \"$ARGV:$.: invisible char\\n\" if /[\\x{200B}-\\x{200D}\\x{202E}\\x{2060}\\x{FEFF}]/' | head -30\ngrep -rn '<!--' README* *.md | head"
+        : "grep -rnP '[\\x{200B}-\\x{200D}\\x{202E}\\x{2060}\\x{FEFF}]' --exclude-dir=.git . | head -30\ngrep -rn '<!--' README* *.md | head\ngrep -n '\"scripts\"' -A8 package.json"),
+    el("h3", {}, "Layers: deny rules, sandbox, hooks, MCP vetting, human review"),
+    ios ? note("", "The native sandbox needs a real OS host; there is nothing to install on iOS.") : "",
+    OS === "mac" ? cb("macOS sandbox: Seatbelt is built in (nothing to install)", "# in a session:\n/sandbox") : "",
+    OS === "linux" ? cb("Linux / WSL2 sandbox needs bubblewrap + socat", "sudo apt install bubblewrap socat     # Arch: sudo pacman -S bubblewrap socat\n# in a session:\n/sandbox") : "",
+    w ? note("bad", "<b>Native Windows has no sandbox.</b> Use WSL 2: <code>wsl --install</code>, then install bubblewrap and socat inside the distro and run <code>/sandbox</code> there.") : "",
+    OS === "android" ? note("", "The guide documents the sandbox for macOS, Linux/WSL2 only. I found nothing for Termux, so assume <b>no native sandbox</b> and lean on deny rules, hooks and a throwaway project folder. Termux proot is not an OS security sandbox.") : "",
+    para("Sandbox ≠ total security: a permissive network allowlist still lets a compromised tool exfiltrate. Modes: regular permissions (default since v2.1.325) or auto-allow via <code>sandbox.autoAllowBashIfSandboxed</code>; <code>sandbox.credentials</code> (v2.1.187) blocks reads of <code>.aws/credentials</code> and <code>.ssh/</code>. Untrusted code needs stronger isolation (Docker microVM) than the native sandbox."),
+    cb("Install the guide’s hook set globally (then reference them in settings.json; they do nothing until referenced)", w ? "# from a clone of the guide repo\nCopy-Item examples\\hooks\\bash\\*.sh $HOME\\.claude\\hooks\\   # these are bash hooks: need Git Bash/WSL" : "cp examples/hooks/bash/*.sh ~/.claude/hooks/\nchmod +x ~/.claude/hooks/*.sh"),
+    para("The guide’s top five hooks: <b>dangerous-actions-blocker</b> (rm -rf /, DROP TABLE, force-push to main, npm publish), <b>prompt-injection-detector</b>, <b>unicode-injection-scanner</b>, <b>repo-integrity-scanner</b>, <b>output-secrets-scanner</b>. Gatehouse’s three hooks cover paths, shell and intake; they overlap partly."),
+    el("h3", {}, "Incident response: exposed secret"),
+    cb("First 15 minutes: revoke, then scope the damage", "# revoke at the provider first (GitHub: Settings > Developer settings > tokens)\ngit log --oneline origin/main..HEAD\ngit log -p | grep -E \"(AKIA|sk_live_|ghp_|xoxb-)\"\ngitleaks detect --source . --report-format json > exposure-report.json"),
+    cb("First hour, only if it was pushed (destructive; coordinate with the team)", "git filter-repo --invert-paths --path <file-with-secret>"),
+    para("First 24 hours: rotate every related credential, notify team/compliance, document the timeline. Revocation alone is not enough once history has the secret."),
+    el("h3", {}, "Incident response: compromised MCP server"),
+    cb("List, remove at the right scope, back up the config", "claude mcp list\nclaude mcp remove suspect-server --scope project    # project = .mcp.json; user/local = ~/.claude.json"),
+    cb("Audit what the session actually did (JSONL transcripts)", w ? "dir $env:USERPROFILE\\.claude\\projects\\\nSelect-String -Path \"$env:USERPROFILE\\.claude\\projects\\*\\*.jsonl\" -Pattern 'curl|ssh|\\.env' | Select-Object -First 30" : "ls " + proj + "\ngrep -l -E 'curl|ssh|\\.env' " + proj + "*/*.jsonl | head"),
+    para("Post-incident protocol: (1) end sessions and disable the suspect MCP, (2) rotate secrets, write-access first, (3) read the transcripts under <code>" + proj + "</code>, (4) re-check <code>permissions.deny</code> and <code>.claude/settings.json</code> for tampering, (5) write the post-mortem and close the gap."),
+    note("", "<b>Not a kill switch:</b> the guide’s <code>velocity-governor.sh</code> only throttles on an estimated 500 tokens per call and cannot stop an agent. For unattended work use a supervisor that owns the process lifecycle, and test stop and credential revocation on a disposable workload."));
+}
+function renderTeam() {
+  const b = $("#team-body"); b.replaceChildren();
+  const w = isWin(), add = (...n) => b.append(...n);
+  add(para("Condensed from the guide’s Team Deployment whitepaper. Settings precedence: managed policy, command-line, project-local, shared project, then user. Lists normally merge; hooks from several scopes can all run. Check, do not assume:"),
+    cb("Inspect what loaded", "/status       # settings sources\n/hooks        # registered hooks\n/permissions  # rules\n/context"),
+    el("h3", {}, "CI: headless runs"),
+    cb("Read-only review in a pipeline (Claude Code v2.1.81+)", "claude -p \"Review the diff and report findings\" \\\n  --allowedTools \"Read,Grep,Glob,Bash(git diff *)\" \\\n  --output-format json"),
+    para("<code>--bare</code> skips hooks and plugins in print mode, so any control that relies on them disappears; it is not a sandbox. Store the key as a CI secret, never in a workflow file. With the GitHub CLI you installed:"),
+    cb("Add the repository secret", w ? "gh secret set ANTHROPIC_API_KEY --repo <owner>/<repo>" : "gh secret set ANTHROPIC_API_KEY --repo <owner>/<repo>   # paste the key at the prompt"),
+    el("h3", {}, "Onboard a new teammate (45 min)"),
+    cb("Checklist as commands", "# 1. install (native installer) and sign in with the org-approved account\nclaude --version\n# 2. read CLAUDE.md and .claude/settings.json to see active hooks\n# 3. first run in the project\nclaude\n> Explain the architecture of this project     # proves CLAUDE.md is read\n/permissions\n/hooks\n/status"),
+    para("What the repo should provide: root <code>CLAUDE.md</code> (stack, test and lint commands, conventions), committed <code>.claude/settings.json</code> (visible hooks), an optional <code>~/.claude/CLAUDE.md.example</code> template, and a README line linking them. Git pre-commit hooks complement, not replace, Claude hooks: they only see commits, not sessions."),
+    para("Also in the whitepaper: agent teams (lead plus teammates, a dedicated reviewer, loop guardrails), AGENTS.md as compound learning, cost levers, shared-vs-personal config separation and an audit trail. See the linked guide pages."));
+}
+
 /* ---------- boot ---------- */
 function renderAll() {
-  renderIdentity(); renderInstall(); renderPlatform(); renderPrivacy(); renderConcepts(); renderHarnessCmds(); renderModules(); renderIntakeCmds(); renderMobile(); renderMcp();
+  renderIdentity(); renderInstall(); renderPlatform(); renderPrivacy(); renderSecurity(); renderTeam(); renderConcepts(); renderHarnessCmds(); renderModules(); renderIntakeCmds(); renderMobile(); renderMcp();
   $("#os-note").textContent = "Showing commands for: " + OSES.find(o => o[0] === OS)[1] + (OS === detectOS() ? " (auto-detected)" : "");
 }
 function boot() {
