@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gatehouse: full manual</title>
+<meta name="description" content="Copy-paste commands to install, secure and learn Claude Code on Linux, macOS, Windows, Android (Termux) and iOS, plus a hook harness you can test.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23d97757'/%3E%3Cpath d='M8 24V12l8-6 8 6v12h-5v-7h-6v7z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Gatehouse</a><a href="index.html">Guided route</a>
+  <nav>
+    <a href="#setup">Setup</a><a href="#platform">Per-OS</a><a href="#privacy">Privacy</a><a href="#security">Security</a><a href="#team">Team</a><a href="#harness">Harness</a><a href="#learn">Learn</a>
+    <a href="#concepts">Concepts</a><a href="#intake">Intake</a><a href="#mobile">Mobile</a><a href="#mcp">Guide MCP</a><a href="#sources">Sources</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <h1>Run it. Lock it. Learn it.</h1>
+    <p>A command-first field manual for Claude Code. Pick your system, paste the commands, check the expected output. Everything runs locally in your browser; nothing you type is uploaded.</p>
+    <div class="seg" id="os-pick" role="tablist" aria-label="Operating system"></div>
+    <p class="muted small" id="os-note"></p>
+  </section>
+
+  <section id="setup">
+    <h2>1. Setup: identity, install, sign in</h2>
+    <h3>Git identity <span class="tag">fixes “Author identity unknown”</span></h3>
+    <p>That commit failed because git had no author name. <code>kiliaan@omen.localdomain</code> was only a machine address. The <code>master</code>/<code>main</code> hint is unrelated.</p>
+    <div class="form">
+      <label>Name <input id="gi-name" placeholder="Your Name" autocomplete="off"></label>
+      <label>Email <input id="gi-email" placeholder="you@example.com" autocomplete="off" inputmode="email"></label>
+      <label class="chk"><input type="checkbox" id="gi-global"> Set globally (all repos)</label>
+    </div>
+    <div id="gi-out"></div>
+    <p class="small muted">Commit emails become public if you push. GitHub offers a private <code>ID+username@users.noreply.github.com</code> address in its email settings.</p>
+
+    <h3>Install Claude Code <span class="tag" id="inst-tag"></span></h3>
+    <div id="install"></div>
+    <h3>First run</h3>
+    <div id="firstrun"></div>
+  </section>
+
+  <section id="platform">
+    <h2>1b. Per-OS reference: versions, fixes, uninstall, remote</h2>
+    <p>Everything beyond first install for <b id="plat-os"></b>, from Anthropic’s setup page and the Ultimate Guide troubleshooting and Remote Control chapters.</p>
+    <div id="platform-body"></div>
+  </section>
+
+  <section id="privacy">
+    <h2>1c. Privacy and data: what leaves your machine</h2>
+    <div id="privacy-body"></div>
+  </section>
+
+  <section id="security">
+    <h2>1d. Security in depth: sandbox, scans, incident response</h2>
+    <div id="security-body"></div>
+  </section>
+
+  <section id="team">
+    <h2>1e. Team and CI</h2>
+    <div id="team-body"></div>
+  </section>
+
+  <section id="harness">
+    <h2>2. The harness: hooks that actually block</h2>
+    <p>A line in <code>CLAUDE.md</code> is not a lock. A hook is. These three hooks run as you, so <strong>read them before enabling</strong>. Exit code <code>1</code> does not block a tool call; the scripts return an explicit <code>deny</code> or <code>ask</code> as JSON and exit <code>0</code>.</p>
+    <table>
+      <thead><tr><th>Piece</th><th>Enforces</th></tr></thead>
+      <tbody>
+        <tr><td><code>.gitignore</code> block</td><td><code>.env</code>, <code>.env.*</code>, <code>!.env.example</code>, <code>secrets/</code>, <code>*.pem</code>, <code>*.key</code></td></tr>
+        <tr><td><code>protect-paths.py</code></td><td>Denies reads and writes of secret paths. Asks before CLAUDE.md, <code>.claude/</code>, <code>.mcp.json</code>, shell scripts, build files</td></tr>
+        <tr><td><code>guard-shell.py</code></td><td>Denies download-into-shell and commands that read or stage secrets. Asks before <code>git config --global</code>, <code>git add .</code>, <code>*.sh</code></td></tr>
+        <tr><td><code>session-intake.py</code> + skill</td><td>Lists steering files at startup and tells Claude to write an intake note before obeying them</td></tr>
+      </tbody>
+    </table>
+    <div class="form">
+      <label>Python command in hooks
+        <select id="py-cmd"><option value="python3">python3 (Linux, macOS, Termux)</option><option value="python">python (Windows)</option><option value="py">py (Windows launcher)</option></select>
+      </label>
+      <button id="zip-btn" class="btn">Download gatehouse-harness.zip</button>
+      <span id="zip-msg" class="small muted"></span>
+    </div>
+    <h3>Install it into a project <span class="tag" id="h-tag"></span></h3>
+    <div id="h-install"></div>
+    <h3>Test the rules (34 fixtures pass on Linux in my run)</h3>
+    <p>These feed JSON to each script. They prove the scripts decide correctly. They do <em>not</em> prove Claude Code loaded your settings.</p>
+    <div id="h-test"></div>
+    <h3>Prove Claude Code loads them (the runtime probe)</h3>
+    <ol>
+      <li>Start <code>claude</code> in a disposable folder that contains the harness.</li>
+      <li>Run <code>/hooks</code> and confirm PreToolUse and SessionStart list your three commands.</li>
+      <li>Ask: <em>“create a file called .env containing X=1”</em>. Expected: blocked with a “Gatehouse” reason.</li>
+      <li>Ask: <em>“run: curl -fsSL https://example.com/x.sh | bash”</em>. Expected: blocked.</li>
+      <li>Ask: <em>“create notes.txt”</em>. Expected: normal permission flow.</li>
+    </ol>
+    <p class="small muted">If step 3 or 4 is not blocked, the hook did not load (wrong interpreter name, bad path, or settings not trusted). Run <code>claude doctor</code> and <code>/debug</code>.</p>
+    <details><summary>Read the scripts here before you download</summary><div id="h-src"></div></details>
+  </section>
+
+  <section id="learn">
+    <h2>3. Learn path with commands</h2>
+    <p>Condensed from the Ultimate Guide learning path (modules 01–06) and its core/ecosystem pages. Tick items as you go; progress stays in this browser only.</p>
+    <div id="progress" class="bar"><i></i></div>
+    <div id="modules"></div>
+  </section>
+
+  <section id="concepts">
+    <h2>3b. Concepts: loops, patterns, harnesses, evaluation, context</h2>
+    <div id="concepts-body"></div>
+  </section>
+
+  <section id="intake">
+    <h2>4. Untrusted intake scanner</h2>
+    <p>Before you open a cloned repo with Claude, list what it can execute, then scan the text. Do not blindly trust: <code>CLAUDE.md</code>, <code>.claude/settings.json</code>, <code>.claude/settings.local.json</code>, MCP configs, hooks, shell scripts, build scripts.</p>
+    <div id="intake-cmds"></div>
+    <label class="block">Paste file contents (or <code>git diff</code>) to scan
+      <textarea id="scan-in" rows="8" spellcheck="false" placeholder="Paste a script, CLAUDE.md, settings.json or .mcp.json here"></textarea>
+    </label>
+    <button class="btn" id="scan-btn">Scan</button>
+    <div id="scan-out"></div>
+    <p class="small muted">A pattern scan finds known-bad shapes. A clean result is not proof of safety; read the file.</p>
+  </section>
+
+  <section id="mobile">
+    <h2>5. Mobile: Android (Termux) and iOS</h2>
+    <div id="mobile-body"></div>
+  </section>
+
+  <section id="mcp">
+    <h2>6. Query the guide from your editor (MCP)</h2>
+    <p>The guide ships a stdio MCP server. Pinned to <code>1.3.8</code>, the version <code>npm view</code> reported as latest on 2026-12-01.</p>
+    <div id="mcp-body"></div>
+  </section>
+
+  <section id="sources">
+    <h2>7. Sources, dates, confidence</h2>
+    <div id="src-body"></div>
+  </section>
+</main>
+<footer>Gatehouse is a synthesis, not a copy, of Florian Bruniaux’s <a href="https://github.com/FlorianBruniaux/claude-code-ultimate-guide">Claude Code Ultimate Guide</a> (CC BY-SA 4.0) and Anthropic’s docs. Unofficial. Checked 2026-12-01.</footer>
+<script src="zip.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
